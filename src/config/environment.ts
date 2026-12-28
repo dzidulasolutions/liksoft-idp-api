@@ -2,6 +2,8 @@ export interface EnvironmentVariables {
   PORT: number;
   DATABASE_URL: string;
   JWT_SECRET: string;
+  STORAGE_DIR: string;
+  MAX_FILE_SIZE_MB: number;
 }
 
 /**
@@ -19,7 +21,7 @@ export function validateEnvironment(
   }
 
   const databaseUrl = config.DATABASE_URL;
-  // La valeur n'est jamais reprise dans le message : elle contient le mot de passe.
+  // Les valeurs ne sont jamais reprises dans les messages : ce sont des secrets.
   if (
     typeof databaseUrl !== 'string' ||
     !databaseUrl.startsWith('postgresql://')
@@ -32,5 +34,19 @@ export function validateEnvironment(
     throw new Error('JWT_SECRET doit contenir au moins 32 caractères');
   }
 
-  return { PORT: port, DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret };
+  const maxFileSize = Number(config.MAX_FILE_SIZE_MB ?? 10);
+  if (!Number.isInteger(maxFileSize) || maxFileSize < 1 || maxFileSize > 50) {
+    throw new Error('MAX_FILE_SIZE_MB doit être un entier compris entre 1 et 50');
+  }
+
+  const storageDir = config.STORAGE_DIR;
+
+  return {
+    PORT: port,
+    DATABASE_URL: databaseUrl,
+    JWT_SECRET: jwtSecret,
+    STORAGE_DIR:
+      typeof storageDir === 'string' && storageDir ? storageDir : 'storage',
+    MAX_FILE_SIZE_MB: maxFileSize,
+  };
 }

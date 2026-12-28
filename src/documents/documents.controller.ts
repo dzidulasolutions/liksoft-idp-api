@@ -1,0 +1,54 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import type { AuthUser } from '../auth/auth-user.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import { DocumentsService } from './documents.service.js';
+import type { UploadedDocument } from './documents.service.js';
+
+@ApiTags('documents')
+@ApiBearerAuth()
+@Controller('documents')
+export class DocumentsController {
+  constructor(private readonly documents: DocumentsService) {}
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  create(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file?: UploadedDocument,
+  ) {
+    if (!file) throw new BadRequestException('Champ "file" manquant');
+    return this.documents.create(user.id, file);
+  }
+
+  @Get()
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.documents.findAll(user.id);
+  }
+
+  @Get(':id')
+  findOne(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documents.findOne(user.id, id);
+  }
+}
