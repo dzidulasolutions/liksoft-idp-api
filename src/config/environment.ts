@@ -1,6 +1,7 @@
 export interface EnvironmentVariables {
   PORT: number;
   DATABASE_URL: string;
+  JWT_SECRET: string;
 }
 
 /**
@@ -26,5 +27,10 @@ export function validateEnvironment(
     throw new Error('DATABASE_URL doit être définie et commencer par postgresql://');
   }
 
-  return { PORT: port, DATABASE_URL: databaseUrl };
+  const jwtSecret = config.JWT_SECRET;
+  if (typeof jwtSecret !== 'string' || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET doit contenir au moins 32 caractères');
+  }
+
+  return { PORT: port, DATABASE_URL: databaseUrl, JWT_SECRET: jwtSecret };
 }

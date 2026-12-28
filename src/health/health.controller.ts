@@ -1,5 +1,6 @@
 import { Controller, Get, Logger } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Public } from '../auth/public.decorator.js';
 import {
   HealthCheck,
   HealthCheckService,
@@ -7,6 +8,7 @@ import {
 } from '@nestjs/terminus';
 import { PrismaService } from '../database/prisma.service.js';
 
+@Public()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

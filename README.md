@@ -10,6 +10,7 @@ Node.js 24, PostgreSQL 18, Git.
 2. Définir le mot de passe : `psql -U postgres -h localhost -c "\password idp_user"`
 3. `cp .env.example .env`, puis y saisir le mot de passe
 4. `npm ci` (`.env` doit exister avant cette commande)
+5. `npx prisma migrate deploy`, puis créer un compte avec `scripts/create-user.mjs`
 
 Sous Git Bash, préfixer les commandes `psql` par `winpty`.
 
