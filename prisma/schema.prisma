@@ -38,6 +38,22 @@ model Document {
   owner        User           @relation(fields: [ownerId], references: [id])
   createdAt    DateTime       @default(now())
 
+  failureReason String?
+  pages         DocumentPage[]
+
   @@index([ownerId, createdAt])
   @@map("documents")
+}
+
+model DocumentPage {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber Int
+  text       String
+  method     String
+  engine     String
+
+  @@unique([documentId, pageNumber])
+  @@map("document_pages")
 }

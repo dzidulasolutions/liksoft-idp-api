@@ -4,6 +4,7 @@ export interface EnvironmentVariables {
   JWT_SECRET: string;
   STORAGE_DIR: string;
   MAX_FILE_SIZE_MB: number;
+  TESSERACT_PATH: string;
 }
 
 /**
@@ -48,5 +49,9 @@ export function validateEnvironment(
     STORAGE_DIR:
       typeof storageDir === 'string' && storageDir ? storageDir : 'storage',
     MAX_FILE_SIZE_MB: maxFileSize,
+    TESSERACT_PATH:
+      typeof config.TESSERACT_PATH === 'string' && config.TESSERACT_PATH
+        ? config.TESSERACT_PATH
+        : 'tesseract',
   };
 }

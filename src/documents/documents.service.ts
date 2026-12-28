@@ -79,6 +79,24 @@ export class DocumentsService {
     });
   }
 
+  /** Texte lu, page par page. */
+  async findResult(ownerId: string, id: string) {
+    const result = await this.prisma.document.findFirst({
+      where: { id, ownerId },
+      select: {
+        id: true,
+        status: true,
+        failureReason: true,
+        pages: {
+          orderBy: { pageNumber: 'asc' },
+          select: { pageNumber: true, method: true, engine: true, text: true },
+        },
+      },
+    });
+    if (!result) throw new NotFoundException('Document introuvable');
+    return result;
+  }
+
   /** @throws NotFoundException aussi pour le document d'un autre utilisateur. */
   async findOne(ownerId: string, id: string) {
     const document = await this.prisma.document.findFirst({

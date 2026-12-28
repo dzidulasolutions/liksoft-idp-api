@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -14,12 +15,33 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { DocumentsService } from './documents.service.js';
 import type { UploadedDocument } from './documents.service.js';
+import { ProcessingService } from './processing.service.js';
 
 @ApiTags('documents')
 @ApiBearerAuth()
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly documents: DocumentsService) {}
+  constructor(
+    private readonly documents: DocumentsService,
+    private readonly processing: ProcessingService,
+  ) {}
+
+  @Post(':id/process')
+  @HttpCode(202)
+  process(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.processing.enqueue(user.id, id);
+  }
+
+  @Get(':id/result')
+  findResult(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documents.findResult(user.id, id);
+  }
 
   @Post()
   @UseInterceptors(FileInterceptor('file'))
