@@ -114,6 +114,21 @@ describe('Lecture des documents (e2e)', () => {
     await call('post', `/${result.id}/process`).expect(409);
   });
 
+  it('propose une catégorie, que l’utilisateur peut corriger', async () => {
+    const result = await processFile(image('image/png'), 'facture.png');
+    expect(result.proposedType).toBe('invoice');
+
+    const { body } = await request(app.getHttpServer())
+      .patch(`/api/v1/documents/${result.id}/type`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ type: 'receipt' })
+      .expect(200);
+    expect(body).toMatchObject({
+      proposedType: 'invoice',
+      confirmedType: 'receipt',
+    });
+  });
+
   it('lit un PDF scanné', async () => {
     const result = await processFile(scannedPdf(), 'scan.pdf');
     expect(result.status).toBe('completed');

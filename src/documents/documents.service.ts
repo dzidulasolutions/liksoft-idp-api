@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   UnsupportedMediaTypeException,
@@ -9,6 +10,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { PrismaService } from '../database/prisma.service.js';
 import { detectMimeType } from './file-type.js';
+import type { DocumentType } from '../generated/prisma/enums.js';
 
 export interface UploadedDocument {
   originalname: string;
@@ -23,6 +25,8 @@ const PUBLIC_FIELDS = {
   mimeType: true,
   size: true,
   status: true,
+  proposedType: true,
+  confirmedType: true,
   createdAt: true,
 } as const;
 
@@ -79,6 +83,23 @@ export class DocumentsService {
     });
   }
 
+  /**
+   * Enregistre la catégorie choisie par l'utilisateur ; la proposition reste.
+   *
+   * @throws ConflictException si le document n'a pas encore été lu.
+   */
+  async confirmType(ownerId: string, id: string, type: DocumentType) {
+    const { status } = await this.findOne(ownerId, id);
+    if (status !== 'completed') {
+      throw new ConflictException("Le document n'a pas encore été lu");
+    }
+    return this.prisma.document.update({
+      where: { id },
+      data: { confirmedType: type },
+      select: PUBLIC_FIELDS,
+    });
+  }
+
   /** Texte lu, page par page. */
   async findResult(ownerId: string, id: string) {
     const result = await this.prisma.document.findFirst({
@@ -87,6 +108,9 @@ export class DocumentsService {
         id: true,
         status: true,
         failureReason: true,
+        proposedType: true,
+        proposedKeywords: true,
+        confirmedType: true,
         pages: {
           orderBy: { pageNumber: 'asc' },
           select: { pageNumber: true, method: true, engine: true, text: true },

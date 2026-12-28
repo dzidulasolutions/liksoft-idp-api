@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import { PrismaService } from '../database/prisma.service.js';
 import { TextExtractionService } from '../ocr/text-extraction.service.js';
+import { classify } from './classifier.js';
 
 const QUEUE = 'document-processing';
 
@@ -99,13 +100,21 @@ export class ProcessingService
       );
       const pages = await this.extraction.extract(content, document.mimeType);
 
+      const { type, keywords } = classify(
+        pages.map((page) => page.text).join('\n'),
+      );
+
       await this.prisma.$transaction([
         this.prisma.documentPage.createMany({
           data: pages.map((page) => ({ ...page, documentId: id })),
         }),
         this.prisma.document.update({
           where: { id },
-          data: { status: 'completed' },
+          data: {
+            status: 'completed',
+            proposedType: type,
+            proposedKeywords: keywords,
+          },
         }),
       ]);
     } catch (error) {

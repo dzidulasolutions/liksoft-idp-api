@@ -41,6 +41,10 @@ model Document {
   failureReason String?
   pages         DocumentPage[]
 
+  proposedType     DocumentType?
+  proposedKeywords String[]
+  confirmedType    DocumentType?
+
   @@index([ownerId, createdAt])
   @@map("documents")
 }
@@ -56,4 +60,11 @@ model DocumentPage {
 
   @@unique([documentId, pageNumber])
   @@map("document_pages")
+}
+
+enum DocumentType {
+  invoice
+  receipt
+  id_card
+  other
 }

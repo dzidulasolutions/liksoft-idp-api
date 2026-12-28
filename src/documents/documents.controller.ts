@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   UploadedFile,
   UseInterceptors,
@@ -13,6 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { ConfirmTypeDto } from './confirm-type.dto.js';
 import { DocumentsService } from './documents.service.js';
 import type { UploadedDocument } from './documents.service.js';
 import { ProcessingService } from './processing.service.js';
@@ -33,6 +36,15 @@ export class DocumentsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.processing.enqueue(user.id, id);
+  }
+
+  @Patch(':id/type')
+  confirmType(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmTypeDto,
+  ) {
+    return this.documents.confirmType(user.id, id, dto.type);
   }
 
   @Get(':id/result')
