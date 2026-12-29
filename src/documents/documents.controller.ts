@@ -15,7 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { ConfirmTypeDto } from './confirm-type.dto.js';
+import { ConfirmCategoryDto } from './confirm-category.dto.js';
 import { DocumentsService } from './documents.service.js';
 import type { UploadedDocument } from './documents.service.js';
 import { ProcessingService } from './processing.service.js';
@@ -38,13 +38,22 @@ export class DocumentsController {
     return this.processing.enqueue(user.id, id);
   }
 
-  @Patch(':id/type')
-  confirmType(
+  @Patch(':id/category')
+  confirmCategory(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ConfirmTypeDto,
+    @Body() dto: ConfirmCategoryDto,
   ) {
-    return this.documents.confirmType(user.id, id, dto.type);
+    return this.documents.confirmCategory(user.id, id, dto.category);
+  }
+
+  @Post(':id/classify')
+  @HttpCode(200)
+  reclassify(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documents.reclassify(user.id, id);
   }
 
   @Get(':id/result')

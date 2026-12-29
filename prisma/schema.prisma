@@ -41,9 +41,11 @@ model Document {
   failureReason String?
   pages         DocumentPage[]
 
-  proposedType     DocumentType?
+  proposedCategoryId  String?   @db.Uuid
+  proposedCategory    Category? @relation("proposed", fields: [proposedCategoryId], references: [id], onDelete: SetNull)
   proposedKeywords String[]
-  confirmedType    DocumentType?
+  confirmedCategoryId String?   @db.Uuid
+  confirmedCategory   Category? @relation("confirmed", fields: [confirmedCategoryId], references: [id], onDelete: SetNull)
 
   @@index([ownerId, createdAt])
   @@map("documents")
@@ -62,9 +64,14 @@ model DocumentPage {
   @@map("document_pages")
 }
 
-enum DocumentType {
-  invoice
-  receipt
-  id_card
-  other
+model Category {
+  id             String     @id @default(uuid()) @db.Uuid
+  code           String     @unique
+  name           String
+  strongKeywords String[]
+  weakKeywords   String[]
+  proposedFor    Document[] @relation("proposed")
+  confirmedFor   Document[] @relation("confirmed")
+
+  @@map("categories")
 }

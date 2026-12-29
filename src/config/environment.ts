@@ -27,7 +27,9 @@ export function validateEnvironment(
     typeof databaseUrl !== 'string' ||
     !databaseUrl.startsWith('postgresql://')
   ) {
-    throw new Error('DATABASE_URL doit être définie et commencer par postgresql://');
+    throw new Error(
+      'DATABASE_URL doit être définie et commencer par postgresql://',
+    );
   }
 
   const jwtSecret = config.JWT_SECRET;
@@ -37,7 +39,9 @@ export function validateEnvironment(
 
   const maxFileSize = Number(config.MAX_FILE_SIZE_MB ?? 10);
   if (!Number.isInteger(maxFileSize) || maxFileSize < 1 || maxFileSize > 50) {
-    throw new Error('MAX_FILE_SIZE_MB doit être un entier compris entre 1 et 50');
+    throw new Error(
+      'MAX_FILE_SIZE_MB doit être un entier compris entre 1 et 50',
+    );
   }
 
   const storageDir = config.STORAGE_DIR;

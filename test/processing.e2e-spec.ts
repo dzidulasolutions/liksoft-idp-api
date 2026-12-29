@@ -114,19 +114,38 @@ describe('Lecture des documents (e2e)', () => {
     await call('post', `/${result.id}/process`).expect(409);
   });
 
-  it('propose une catégorie, que l’utilisateur peut corriger', async () => {
+  it('classe le document, que l’utilisateur peut corriger', async () => {
     const result = await processFile(image('image/png'), 'facture.png');
-    expect(result.proposedType).toBe('invoice');
+    expect(result.category.code).toBe('invoice');
 
     const { body } = await request(app.getHttpServer())
-      .patch(`/api/v1/documents/${result.id}/type`)
+      .patch(`/api/v1/documents/${result.id}/category`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ type: 'receipt' })
+      .send({ category: 'receipt' })
       .expect(200);
-    expect(body).toMatchObject({
-      proposedType: 'invoice',
-      confirmedType: 'receipt',
-    });
+    expect(body.proposedCategory.code).toBe('invoice');
+    expect(body.category.code).toBe('receipt');
+  });
+
+  it('reclasse avec une catégorie ajoutée après la lecture', async () => {
+    const result = await processFile(image('image/png'), 'facture.png');
+    const code = `test_${Date.now()}`;
+    await request(app.getHttpServer())
+      .post('/api/v1/categories')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        code,
+        name: 'Test',
+        strongKeywords: ['facture fictive', 'total 125000'],
+        weakKeywords: [],
+      })
+      .expect(201);
+    try {
+      const { body } = await call('post', `/${result.id}/classify`).expect(200);
+      expect(body.category.code).toBe(code);
+    } finally {
+      await prisma.category.delete({ where: { code } });
+    }
   });
 
   it('lit un PDF scanné', async () => {

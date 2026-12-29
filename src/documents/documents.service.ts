@@ -10,7 +10,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { PrismaService } from '../database/prisma.service.js';
 import { detectMimeType } from './file-type.js';
-import type { DocumentType } from '../generated/prisma/enums.js';
+import { CategoriesService } from '../categories/categories.service.js';
 
 export interface UploadedDocument {
   originalname: string;
@@ -25,10 +25,20 @@ const PUBLIC_FIELDS = {
   mimeType: true,
   size: true,
   status: true,
-  proposedType: true,
-  confirmedType: true,
+  proposedCategory: { select: { code: true, name: true } },
+  confirmedCategory: { select: { code: true, name: true } },
   createdAt: true,
 } as const;
+
+/** La catégorie confirmée par l'utilisateur l'emporte sur la proposition. */
+function withCategory<
+  T extends { proposedCategory: unknown; confirmedCategory: unknown },
+>(document: T) {
+  return {
+    ...document,
+    category: document.confirmedCategory ?? document.proposedCategory,
+  };
+}
 
 @Injectable()
 export class DocumentsService {
@@ -36,6 +46,7 @@ export class DocumentsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly categories: CategoriesService,
     config: ConfigService,
   ) {
     this.storageDir = resolve(config.getOrThrow<string>('STORAGE_DIR'));
@@ -57,7 +68,7 @@ export class DocumentsService {
     await writeFile(path, file.buffer, { flag: 'wx' });
 
     try {
-      return await this.prisma.document.create({
+      const document = await this.prisma.document.create({
         data: {
           originalName: file.originalname.slice(0, 255),
           mimeType,
@@ -67,6 +78,7 @@ export class DocumentsService {
         },
         select: PUBLIC_FIELDS,
       });
+      return withCategory(document);
     } catch (error) {
       // Évite un fichier orphelin si l'enregistrement échoue.
       await rm(path, { force: true });
@@ -74,13 +86,14 @@ export class DocumentsService {
     }
   }
 
-  findAll(ownerId: string) {
-    return this.prisma.document.findMany({
+  async findAll(ownerId: string) {
+    const documents = await this.prisma.document.findMany({
       where: { ownerId },
       orderBy: { createdAt: 'desc' },
       take: 50,
       select: PUBLIC_FIELDS,
     });
+    return documents.map(withCategory);
   }
 
   /**
@@ -88,16 +101,40 @@ export class DocumentsService {
    *
    * @throws ConflictException si le document n'a pas encore été lu.
    */
-  async confirmType(ownerId: string, id: string, type: DocumentType) {
+  async confirmCategory(ownerId: string, id: string, code: string) {
+    await this.assertRead(ownerId, id);
+    const { id: confirmedCategoryId } = await this.categories.findByCode(code);
+    const document = await this.prisma.document.update({
+      where: { id },
+      data: { confirmedCategoryId },
+      select: PUBLIC_FIELDS,
+    });
+    return withCategory(document);
+  }
+
+  /** Reclasse à partir du texte déjà lu, sans relancer l'OCR. */
+  async reclassify(ownerId: string, id: string) {
+    await this.assertRead(ownerId, id);
+    const pages = await this.prisma.documentPage.findMany({
+      where: { documentId: id },
+      orderBy: { pageNumber: 'asc' },
+    });
+    const { categoryId, keywords } = await this.categories.classify(
+      pages.map((page) => page.text).join('\n'),
+    );
+    const document = await this.prisma.document.update({
+      where: { id },
+      data: { proposedCategoryId: categoryId, proposedKeywords: keywords },
+      select: PUBLIC_FIELDS,
+    });
+    return withCategory(document);
+  }
+
+  private async assertRead(ownerId: string, id: string): Promise<void> {
     const { status } = await this.findOne(ownerId, id);
     if (status !== 'completed') {
       throw new ConflictException("Le document n'a pas encore été lu");
     }
-    return this.prisma.document.update({
-      where: { id },
-      data: { confirmedType: type },
-      select: PUBLIC_FIELDS,
-    });
   }
 
   /** Texte lu, page par page. */
@@ -108,9 +145,9 @@ export class DocumentsService {
         id: true,
         status: true,
         failureReason: true,
-        proposedType: true,
+        proposedCategory: { select: { code: true, name: true } },
         proposedKeywords: true,
-        confirmedType: true,
+        confirmedCategory: { select: { code: true, name: true } },
         pages: {
           orderBy: { pageNumber: 'asc' },
           select: { pageNumber: true, method: true, engine: true, text: true },
@@ -118,7 +155,7 @@ export class DocumentsService {
       },
     });
     if (!result) throw new NotFoundException('Document introuvable');
-    return result;
+    return withCategory(result);
   }
 
   /** @throws NotFoundException aussi pour le document d'un autre utilisateur. */
@@ -128,6 +165,6 @@ export class DocumentsService {
       select: PUBLIC_FIELDS,
     });
     if (!document) throw new NotFoundException('Document introuvable');
-    return document;
+    return withCategory(document);
   }
 }

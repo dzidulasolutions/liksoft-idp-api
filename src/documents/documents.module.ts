@@ -4,11 +4,13 @@ import { MulterModule } from '@nestjs/platform-express';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
 import { ProcessingService } from './processing.service.js';
+import { CategoriesModule } from '../categories/categories.module.js';
 import { OcrModule } from '../ocr/ocr.module.js';
 
 @Module({
   imports: [
     OcrModule,
+    CategoriesModule,
     MulterModule.registerAsync({
       inject: [ConfigService],
       // Sans destination, le fichier reste en mémoire jusqu'à sa vérification.

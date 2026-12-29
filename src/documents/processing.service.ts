@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import { PrismaService } from '../database/prisma.service.js';
 import { TextExtractionService } from '../ocr/text-extraction.service.js';
-import { classify } from './classifier.js';
+import { CategoriesService } from '../categories/categories.service.js';
 
 const QUEUE = 'document-processing';
 
@@ -31,6 +31,7 @@ export class ProcessingService
   constructor(
     private readonly prisma: PrismaService,
     private readonly extraction: TextExtractionService,
+    private readonly categories: CategoriesService,
     config: ConfigService,
   ) {
     this.boss = new PgBoss(config.getOrThrow<string>('DATABASE_URL'));
@@ -100,7 +101,7 @@ export class ProcessingService
       );
       const pages = await this.extraction.extract(content, document.mimeType);
 
-      const { type, keywords } = classify(
+      const { categoryId, keywords } = await this.categories.classify(
         pages.map((page) => page.text).join('\n'),
       );
 
@@ -112,7 +113,7 @@ export class ProcessingService
           where: { id },
           data: {
             status: 'completed',
-            proposedType: type,
+            proposedCategoryId: categoryId,
             proposedKeywords: keywords,
           },
         }),

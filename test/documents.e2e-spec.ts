@@ -66,7 +66,10 @@ describe('Documents (e2e)', () => {
 
   it('dépose un PDF, visible par son seul propriétaire', async () => {
     const { body } = await upload(PDF).expect(201);
-    expect(body).toMatchObject({ originalName: 'reçu.pdf', status: 'uploaded' });
+    expect(body).toMatchObject({
+      originalName: 'reçu.pdf',
+      status: 'uploaded',
+    });
     expect(body.storageKey).toBeUndefined();
 
     await read(`/${body.id}`, owner).expect(200);
